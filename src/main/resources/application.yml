@@ -10,10 +10,35 @@ spring:
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: Asia/Shanghai
+  redis:
+    host: ${REDIS_HOST:127.0.0.1}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+    database: 0
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 16
+        max-idle: 8
+        min-idle: 2
+        max-wait: 3000ms
+
+# 第四阶段：JWT 与会话配置
+security:
+  jwt:
+    # 生产环境务必通过环境变量覆盖，且长度 >= 32 字节
+    secret: ${JWT_SECRET:orange-server-default-jwt-secret-key-please-override-in-prod}
+    # 令牌有效期（毫秒）：2 小时
+    expiration-ms: 7200000
+    issuer: orange-server
+  session:
+    # Redis 会话前缀与 TTL（秒），与 JWT 有效期保持一致
+    key-prefix: "auth:session:"
+    ttl-seconds: 7200
 
 mybatis-plus:
   mapper-locations: classpath*:mapper/**/*.xml
-  type-aliases-package: com.orange.server.entity
+  type-aliases-package: com.orange.server.entity,com.orange.server.report.entity
   configuration:
     map-underscore-to-camel-case: true
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl

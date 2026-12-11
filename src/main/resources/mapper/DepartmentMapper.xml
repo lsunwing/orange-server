@@ -1,21 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.orange.server.mapper.DepartmentMapper">
-    
+
     <resultMap id="BaseResultMap" type="com.orange.server.entity.Department">
-        <id column="id" property="id" />
-        <result column="department_name" property="departmentName" />
-        <result column="status" property="status" />
-        <result column="create_time" property="createTime" />
-        <result column="update_time" property="updateTime" />
+        <id column="id" property="id"/>
+        <result column="parent_id" property="parentId"/>
+        <result column="dept_code" property="deptCode"/>
+        <result column="dept_name" property="deptName"/>
+        <result column="dept_path" property="deptPath"/>
+        <result column="sort" property="sort"/>
+        <result column="leader_user_id" property="leaderUserId"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="deleted" property="deleted"/>
     </resultMap>
-    
+
     <select id="findByDepartmentNameContaining" resultMap="BaseResultMap">
-        SELECT * FROM sys_department WHERE department_name LIKE CONCAT('%', #{departmentName}, '%')
+        SELECT * FROM sys_department
+        WHERE dept_name LIKE CONCAT('%', #{departmentName}, '%') AND deleted = 0
+        ORDER BY sort, id
     </select>
-    
+
     <select id="findByStatus" resultMap="BaseResultMap">
-        SELECT * FROM sys_department WHERE status = #{status}
+        SELECT * FROM sys_department WHERE status = #{status} AND deleted = 0
+        ORDER BY sort, id
     </select>
-    
+
 </mapper>

@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-@MapperScan("com.orange.server.mapper")
+@MapperScan({"com.orange.server.mapper", "com.orange.server.report.mapper"})
 public class MybatisPlusConfig {
     
     @Bean

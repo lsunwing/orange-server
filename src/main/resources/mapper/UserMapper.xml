@@ -1,33 +1,139 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.orange.server.mapper.UserMapper">
-    
+
     <resultMap id="BaseResultMap" type="com.orange.server.entity.User">
-        <id column="id" property="id" />
-        <result column="username" property="username" />
-        <result column="phone" property="phone" />
-        <result column="role_name" property="roleName" />
-        <result column="department_name" property="departmentName" />
-        <result column="status" property="status" />
-        <result column="password" property="password" />
-        <result column="create_time" property="createTime" />
-        <result column="update_time" property="updateTime" />
+        <id column="id" property="id"/>
+        <result column="username" property="username"/>
+        <result column="password" property="password"/>
+        <result column="real_name" property="realName"/>
+        <result column="phone" property="phone"/>
+        <result column="email" property="email"/>
+        <result column="avatar" property="avatar"/>
+        <result column="primary_dept_id" property="primaryDeptId"/>
+        <result column="status" property="status"/>
+        <result column="last_login_time" property="lastLoginTime"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="deleted" property="deleted"/>
     </resultMap>
-    
-    <select id="findByUsernameAndPassword" resultMap="BaseResultMap">
-        SELECT * FROM sys_user WHERE username = #{username} AND password = #{password}
+
+    <select id="findByUsername" resultMap="BaseResultMap">
+        SELECT * FROM sys_user
+        WHERE username = #{username} AND deleted = 0
     </select>
-    
-    <select id="findByUsernameContaining" resultMap="BaseResultMap">
-        SELECT * FROM sys_user WHERE username LIKE CONCAT('%', #{username}, '%')
+
+    <!-- 数据权限过滤片段：默认拒绝（AND 1=0）；本人 OR 部门集合（并集） -->
+    <sql id="dataScopeFilter">
+        <choose>
+            <when test="scope == null"> AND 1 = 0 </when>
+            <when test="scope.all"></when>
+            <otherwise>
+                AND (
+                <if test="scope.selfOnly"> u.id = #{scope.userId} </if>
+                <if test="scope.selfOnly and scope.departmentIds.size() > 0"> OR </if>
+                <if test="scope.departmentIds.size() > 0">
+                    EXISTS (
+                        SELECT 1 FROM sys_user_dept uds
+                        WHERE uds.user_id = u.id
+                        AND uds.dept_id IN
+                        <foreach collection="scope.departmentIds" item="deptId" open="(" separator="," close=")">
+                            #{deptId}
+                        </foreach>
+                    )
+                </if>
+                <if test="!scope.selfOnly and scope.departmentIds.size() == 0"> 1 = 0 </if>
+                )
+            </otherwise>
+        </choose>
+    </sql>
+
+    <sql id="userQueryWhere">
+        WHERE u.deleted = 0
+        <include refid="dataScopeFilter"/>
+        <if test="username != null and username != ''">
+            AND (u.username LIKE CONCAT('%', #{username}, '%')
+                 OR u.real_name LIKE CONCAT('%', #{username}, '%'))
+        </if>
+        <if test="realName != null and realName != ''">
+            AND u.real_name LIKE CONCAT('%', #{realName}, '%')
+        </if>
+        <if test="deptName != null and deptName != ''">
+            AND d.dept_name LIKE CONCAT('%', #{deptName}, '%')
+        </if>
+        <if test="roleName != null and roleName != ''">
+            AND r.role_name LIKE CONCAT('%', #{roleName}, '%')
+        </if>
+        <if test="status != null">
+            AND u.status = #{status}
+        </if>
+        <if test="startTime != null and startTime != ''">
+            <![CDATA[ AND u.created_at >= CONCAT(#{startTime}, ' 00:00:00') ]]>
+        </if>
+        <if test="endTime != null and endTime != ''">
+            <![CDATA[ AND u.created_at <= CONCAT(#{endTime}, ' 23:59:59') ]]>
+        </if>
+    </sql>
+
+    <select id="selectUserPage" resultType="com.orange.server.dto.UserVO">
+        SELECT u.id,
+               u.username,
+               u.real_name       AS realName,
+               u.phone,
+               u.email,
+               u.avatar,
+               u.primary_dept_id AS primaryDeptId,
+               u.status,
+               GROUP_CONCAT(DISTINCT d.dept_name ORDER BY d.id SEPARATOR '、') AS deptNames,
+               GROUP_CONCAT(DISTINCT r.role_name ORDER BY r.id SEPARATOR '、') AS roleNames,
+               u.created_at      AS createdAt,
+               u.updated_at      AS updatedAt
+        FROM sys_user u
+        LEFT JOIN sys_user_dept ud ON ud.user_id = u.id
+        LEFT JOIN sys_department d ON d.id = ud.dept_id AND d.deleted = 0
+        LEFT JOIN sys_user_role ur ON ur.user_id = u.id
+        LEFT JOIN sys_role r ON r.id = ur.role_id AND r.deleted = 0
+        <include refid="userQueryWhere"/>
+        GROUP BY u.id, u.username, u.real_name, u.phone, u.email, u.avatar,
+                 u.primary_dept_id, u.status, u.created_at, u.updated_at
+        ORDER BY u.id DESC
     </select>
-    
-    <select id="findByRoleNameContaining" resultMap="BaseResultMap">
-        SELECT * FROM sys_user WHERE role_name LIKE CONCAT('%', #{roleName}, '%')
+
+    <select id="selectUsersForExport" resultType="com.orange.server.dto.UserVO">
+        SELECT u.id,
+               u.username,
+               u.real_name       AS realName,
+               u.phone,
+               u.email,
+               u.primary_dept_id AS primaryDeptId,
+               u.status,
+               GROUP_CONCAT(DISTINCT d.dept_name ORDER BY d.id SEPARATOR '、') AS deptNames,
+               u.created_at      AS createdAt
+        FROM sys_user u
+        LEFT JOIN sys_user_dept ud ON ud.user_id = u.id
+        LEFT JOIN sys_department d ON d.id = ud.dept_id AND d.deleted = 0
+        LEFT JOIN sys_user_role ur ON ur.user_id = u.id
+        LEFT JOIN sys_role r ON r.id = ur.role_id AND r.deleted = 0
+        <include refid="userQueryWhere"/>
+        GROUP BY u.id, u.username, u.real_name, u.phone, u.email,
+                 u.primary_dept_id, u.status, u.created_at
+        ORDER BY u.id DESC
     </select>
-    
-    <select id="findByDepartmentNameContaining" resultMap="BaseResultMap">
-        SELECT * FROM sys_user WHERE department_name LIKE CONCAT('%', #{departmentName}, '%')
+
+    <select id="selectUsersByDeptId" resultType="com.orange.server.dto.UserVO">
+        SELECT u.id,
+               u.username,
+               u.real_name       AS realName,
+               u.phone,
+               u.email,
+               u.status,
+               u.primary_dept_id AS primaryDeptId,
+               u.created_at      AS createdAt,
+               u.updated_at      AS updatedAt
+        FROM sys_user u
+        INNER JOIN sys_user_dept ud ON ud.user_id = u.id AND ud.dept_id = #{deptId}
+        WHERE u.deleted = 0
+        ORDER BY u.id DESC
     </select>
-    
+
 </mapper>
